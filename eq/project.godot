@@ -1,7 +1,8 @@
 config_version=5
 [application]
 config/name="Embedded Quest"
-config/version="0.1.0"
+run/max_fps=30
+config/version="0.1.1"
 run/main_scene="res://scenes/Bench.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/use_custom_user_dir=true

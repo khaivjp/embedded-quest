@@ -8,6 +8,7 @@ var revision := 0
 var slot := -1
 var status := "Sẵn sàng"
 var writable := true
+var web_checkpoint := preload("res://scripts/web_checkpoint.gd").new()
 
 func fresh(case_id: int, finished: int) -> Dictionary:
 	return {"version":1, "case_id":case_id, "finished":finished, "stage":"measure", "mode":"OFF", "probe":"COM", "black":"", "red":"", "reading":"", "note":"", "hint":false, "history":[]}
@@ -17,17 +18,22 @@ func _ready() -> void:
 	var found_file := false
 	for index in 2:
 		var path := SLOT % index
-		if not FileAccess.file_exists(path): continue
-		found_file = true
-		var data = decode(FileAccess.get_file_as_string(path))
-		if typeof(data) != TYPE_DICTIONARY or not valid(data.get("state")): continue
-		var serial = data.get("revision", -1)
-		if typeof(serial) not in [TYPE_INT, TYPE_FLOAT] or serial < 1 or serial != floor(serial): continue
-		if int(serial) > revision:
-			revision = int(serial)
-			slot = index
-			state = data.state
-			status = "Đã khôi phục tiến trình"
+		var candidates := [web_checkpoint.observed[index]]
+		if FileAccess.file_exists(path):
+			found_file = true
+			candidates.append(FileAccess.get_file_as_string(path))
+		for raw in candidates:
+			if raw == "": continue
+			found_file = true
+			var data = decode(raw)
+			if typeof(data) != TYPE_DICTIONARY or not valid(data.get("state")): continue
+			var serial = data.get("revision", -1)
+			if typeof(serial) not in [TYPE_INT, TYPE_FLOAT] or serial < 1 or serial != floor(serial): continue
+			if int(serial) > revision:
+				revision = int(serial)
+				slot = index
+				state = data.state
+				status = "Đã khôi phục tiến trình"
 	if found_file and slot < 0:
 		status = "Save lỗi · hãy nhập bản sao"
 		writable = false
@@ -42,11 +48,17 @@ func valid(v: Variant) -> bool:
 func save_now() -> void:
 	if not writable: return
 	var next := (slot + 1) % 2
+	var raw := JSON.stringify({"revision":revision+1,"state":state})
+	var mirror := web_checkpoint.write(next,raw)
+	if mirror == "conflict":
+		status = "Tab khác đã lưu · sao chép ghi chú và tải lại"
+		writable = false
+		return
 	var file := FileAccess.open(SLOT % next, FileAccess.WRITE)
 	if file == null:
 		status = "Lỗi lưu · hãy xuất bản sao"
 		return
-	file.store_string(JSON.stringify({"revision":revision+1,"state":state}))
+	file.store_string(raw)
 	file.flush()
 	var err := file.get_error()
 	file.close()
@@ -56,7 +68,7 @@ func save_now() -> void:
 	slot = next
 	revision += 1
 	status = "Đã lưu trên máy"
-	if OS.has_feature("web") and not OS.is_userfs_persistent(): status = "Lưu tạm · hãy xuất bản sao"
+	if OS.has_feature("web") and mirror != "saved" and not OS.is_userfs_persistent(): status = "Lưu tạm · hãy xuất bản sao"
 
 func valid_history(history: Variant) -> bool:
 	if typeof(history) != TYPE_ARRAY: return false

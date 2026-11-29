@@ -208,6 +208,7 @@ func draw_panel() -> void:
 	label(panel,TITLES[s.stage],20,AMBER)
 	meter.text = display_reading()
 	probe_label.text = "COM   %s\nV        %s" % [s.black if s.black else "—",s.red if s.red else "—"]
+	board.set_probes(s.black,s.red)
 	board.blinking = s.stage in ["report","complete"]
 	saved.text = Profile.status
 	match s.stage:
@@ -310,6 +311,12 @@ func confirm_import() -> void:
 	confirm.cancel_button_text = "Hủy"
 	transfer.add_child(confirm)
 	confirm.confirmed.connect(func():
+		Profile.web_checkpoint.refresh()
+		# The user explicitly chose this backup over any newer save from another tab.
+		for raw in Profile.web_checkpoint.observed:
+			var latest = Profile.decode(raw)
+			if typeof(latest) == TYPE_DICTIONARY and Profile.valid(latest.get("state")) and typeof(latest.get("revision")) in [TYPE_INT,TYPE_FLOAT]:
+				Profile.revision = maxi(Profile.revision,int(latest.revision))
 		Profile.state = candidate
 		Profile.writable = true
 		persist()

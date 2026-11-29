@@ -36,6 +36,7 @@ jobs:
           mkdir -p dist/web dist/windows
           godot --headless --path eq --export-release Web
           godot --headless --path eq --export-release "Windows Desktop"
+          python3 scripts/prepare_web.py
       - name: Browser save and touch tests
         env:
           CHROME_BIN: /usr/bin/google-chrome

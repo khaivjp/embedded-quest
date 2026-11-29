@@ -1,7 +1,6 @@
 """Exercise the exported canvas through real mouse/touch events and restart Chromium."""
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -42,7 +41,7 @@ with sync_playwright() as pw:
                 return pw.chromium.launch_persistent_context(profile,
                     executable_path=os.environ.get("CHROME_BIN","/usr/bin/chromium"),
                     args=["--no-sandbox","--use-angle=swiftshader","--enable-unsafe-swiftshader"],
-                    viewport={"width":width,"height":height}, device_scale_factor=1,
+                    viewport={"width":width,"height":height}, device_scale_factor=2 if mobile else 1,
                     has_touch=mobile, is_mobile=mobile)
             browser = launch()
             page = browser.new_page()
@@ -56,18 +55,22 @@ with sync_playwright() as pw:
                 else: page.mouse.click(x,y)
                 page.wait_for_timeout(180)
             page.wait_for_function("async () => (await ("+read_state+")())?.stage === 'diagnose'",timeout=20000)
+            page.evaluate("navigator.serviceWorker.ready.then(() => true)")
             browser.close()
             browser = launch()
+            browser.set_offline(True)
             page = browser.new_page()
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url)
             page.wait_for_selector("#status",state="detached",timeout=90000)
             page.wait_for_timeout(400)
+            assert page.locator("canvas").count() == 1, "Offline game shell missing"
             data = page.evaluate(read_state)
             assert data["stage"]=="diagnose" and data["reading"]=="3.30 V", data
-            # In the resumed scene, tap a test point. Its frozen measurement must persist.
-            if mobile: page.touchscreen.tap(*points[1])
-            else: page.mouse.click(*points[1])
+            # Prove the restored scene accepts its next action while entirely offline.
+            if mobile: page.touchscreen.tap(190,615)
+            else: page.mouse.click(948,293)
+            page.wait_for_function("async () => (await ("+read_state+")())?.stage === 'repair'",timeout=15000)
             assert not errors, errors
             browser.close()
             print(f"PASS restart and persisted TP1 measurement at {width}x{height}",flush=True)

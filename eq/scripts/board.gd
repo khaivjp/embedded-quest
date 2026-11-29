@@ -11,6 +11,8 @@ var blinking := false
 var elapsed := 0.0
 var lit := false
 var mats := {}
+var probe_models := {}
+var framed_size := Vector2.ZERO
 
 func mat(col: String) -> StandardMaterial3D:
 	if mats.has(col): return mats[col]
@@ -127,6 +129,22 @@ func _ready() -> void:
 		btn.pressed.connect(func(): point_selected.emit(point))
 		add_child(btn)
 		hitboxes[point] = btn
+	for probe in ["black","red"]:
+		var handle := Node3D.new()
+		world.add_child(handle)
+		handle.rotation.z = 0.62 if probe == "black" else -0.62
+		var tip := disk(Vector3.ZERO,0.04,0.30,"d5dbd9")
+		tip.reparent(handle,false)
+		tip.position.y = 0.17
+		var grip := disk(Vector3.ZERO,0.08,0.62,"242833" if probe=="black" else "d95444")
+		grip.reparent(handle,false)
+		grip.position.y = 0.62
+		var flange := disk(Vector3.ZERO,0.13,0.075,"4d5560" if probe=="black" else "ea6254")
+		flange.reparent(handle,false)
+		flange.position.y = 0.34
+		handle.visible = false
+		probe_models[probe] = handle
+	gui_input.connect(pick_pad)
 	resized.connect(reframe)
 	call_deferred("reframe")
 
@@ -140,10 +158,26 @@ func reframe() -> void:
 		btn.position = pos + Vector2(-30,4)
 
 func _process(delta:float) -> void:
-	if size != Vector2(view.size): return
-	reframe()
+	if framed_size != Vector2(view.size):
+		reframe()
+		framed_size = Vector2(view.size)
 	elapsed += delta
 	var on := blinking and fmod(elapsed,1.0)<0.5
 	if on != lit:
 		lit = on
 		led.material_override = mat("ffbe4d" if on else "553e2b")
+
+func set_probes(black:String,red:String) -> void:
+	for key in probe_models:
+		var point := black if key=="black" else red
+		var model:Node3D = probe_models[key]
+		model.visible = pads.has(point)
+		if model.visible: model.position = pads[point]+Vector3(0,0.06,0)
+
+func pick_pad(event:InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		for point in pads:
+			if camera.unproject_position(pads[point]).distance_to(event.position) <= 18:
+				point_selected.emit(point)
+				accept_event()
+				return
