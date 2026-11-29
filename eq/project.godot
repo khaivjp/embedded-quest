@@ -1,0 +1,20 @@
+config_version=5
+[application]
+config/name="Embedded Quest"
+config/version="0.1.0"
+run/main_scene="res://scenes/Bench.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="EmbeddedQuest"
+[display]
+window/dpi/allow_hidpi=false
+window/size/viewport_width=1180
+window/size/viewport_height=760
+window/stretch/mode="disabled"
+window/handheld/orientation=6
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.04,0.07,0.078,1)
+[autoload]
+Profile="*res://scripts/profile.gd"

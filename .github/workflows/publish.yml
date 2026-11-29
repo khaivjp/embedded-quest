@@ -1,0 +1,99 @@
+name: Test, build and publish Embedded Quest
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: embedded-quest-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.7.2 and matching export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=4.7.2-stable
+          base="https://github.com/godotengine/godot-builds/releases/download/$version/Godot_v$version"
+          curl -fsSL --retry 3 "${base}_linux.x86_64.zip" -o "$RUNNER_TEMP/editor.zip"
+          unzip -q "$RUNNER_TEMP/editor.zip" -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP/godot/Godot_v${version}_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 "${base}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          template_dir="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$template_dir"
+          unzip -qj "$RUNNER_TEMP/templates.tpz" templates/web_nothreads_release.zip templates/windows_release_x86_64.exe templates/version.txt -d "$template_dir"
+      - name: Import and test game
+        run: |
+          godot --headless --editor --path eq --import
+          python3 qa/run.py
+      - name: Build exports
+        run: |
+          mkdir -p dist/web dist/windows
+          godot --headless --path eq --export-release Web
+          godot --headless --path eq --export-release "Windows Desktop"
+      - name: Browser save and touch tests
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: |
+          python3 -m pip install playwright
+          python3 qa/web.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-game
+          path: dist/windows/EmbeddedQuest.exe
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-game
+      - name: Launch exported Windows game
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\EmbeddedQuest.exe -ArgumentList '--headless','--quit-after','12','--log-file','runtime.log' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'Game startup timed out' }
+          if ($p.ExitCode -ne 0) { throw "Game returned $($p.ExitCode)" }
+          $log = Get-Content runtime.log -Raw
+          if ($log -notmatch 'Godot Engine' -or $log -match 'ERROR:') { throw "Startup failed: $log" }
+  pages:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+  release:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-game
+      - name: Publish the first Windows release for the project version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' eq/project.godot)
+          test -n "$version"
+          if ! gh release view "v$version" >/dev/null 2>&1; then
+            zip -q EmbeddedQuest-Windows.zip EmbeddedQuest.exe
+            gh release create "v$version" EmbeddedQuest-Windows.zip --target "$GITHUB_SHA" --title "Embedded Quest v$version" --notes "Windows x64 · GPIO lab · local saves and practice journal"
+          fi

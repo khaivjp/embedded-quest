@@ -1,0 +1,4 @@
+[
+ {"cause":"GPIO is configured as input.","fix":"Set PA5 to output","other_fix":"Enable the board supply","report":"I measured 3.30 V at TP1. I configured PA5 as an output, and the LED now blinks.","hint":"Nếu TP1 đủ 3,3 V, hãy đọc cấu hình chân PA5. LED cần chân output để được điều khiển.","code":"gpio_mode(PA5, INPUT);"},
+ {"cause":"The board supply is off.","fix":"Enable the board supply","other_fix":"Set PA5 to input","report":"I measured 0.00 V at TP1. I enabled the board supply, and the LED now blinks.","hint":"Nếu TP1 bằng 0 V so với GND, hãy kiểm tra nguồn cấp cho board.","code":"gpio_mode(PA5, OUTPUT);"}
+]
