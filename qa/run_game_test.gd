@@ -27,7 +27,12 @@ func run() -> void:
 	var phase := OS.get_cmdline_user_args()[0]
 	match phase:
 		"start":
-			check(profile.state.stage=="measure", "fresh profile")
+			check(profile.state.stage=="measure" and game.room_mode, "fresh profile starts in workshop")
+			press("E   •   Đến bàn đo")
+			for i in 100:
+				await process_frame
+				if not game.room_mode: break
+			check(not game.room_mode,"walk to bench")
 			press("Ghi số đo")
 			check(profile.state.stage=="measure", "wrong range blocked")
 			press("V DC")
@@ -37,6 +42,7 @@ func run() -> void:
 			press("Ghi số đo")
 			press("The board supply is off.")
 			check(profile.state.stage=="diagnose","wrong diagnosis blocked")
+			game.open_notes()
 			game.note_field.text="Measured at TP1"
 			game.note_field.text_changed.emit()
 		"resume":
@@ -63,7 +69,7 @@ func run() -> void:
 			check(profile.state.stage=="report","wrong report blocked")
 			press(game.cases[1].report)
 			check(profile.state.finished==2,"second case complete")
-			press("Dữ liệu")
+			game.menu_action(3)
 			game.transfer_field.text="{broken"
 			game.confirm_import()
 			check(profile.state.finished==2 and game.transfer_warning.text!="","reject malformed import")
@@ -79,16 +85,47 @@ func run() -> void:
 		"damaged":
 			check(not profile.writable,"both damaged files are preserved")
 			game.change("mode","V DC")
+		"legacy":
+			check(not game.room_mode and profile.state.stage=="diagnose","old save opens at bench")
+			check(profile.state.note=="Measured at TP1","old journal retained")
+		"guide":
+			game.open_guide()
+			var guide = game.guide_window
+			for i in guide.lessons.size():
+				guide.select_lesson(i)
+				guide.record_result()
+				check(guide.lessons[i].id not in profile.state.get("methods",[]),"incomplete circuit blocked")
+				guide.wiring=0
+				guide.jack=guide.lessons[i].socket
+				guide.dial_mode=guide.lessons[i].mode
+				guide.powered=guide.lessons[i].id in ["dc","current"]
+				check(guide.reading()==guide.lessons[i].readings[0],"nominal display")
+				guide.record_result()
+				if guide.lessons[i].id=="diode":
+					check("diode" not in profile.state.get("methods",[]),"reverse measurement required")
+					guide.wiring=1
+					guide.record_result()
+				check(guide.lessons[i].id in profile.state.methods,"practice completion")
+			guide.select_lesson(4)
+			guide.wiring=1
+			guide.toggle_power()
+			check(not guide.powered,"parallel ammeter interlock")
+			guide.select_lesson(1)
+			guide.powered=true
+			check(guide.reading()=="Ngắt nguồn để đo","powered resistance interlock")
+		"guide_resume":
+			check(profile.state.get("methods",[]).size()==5,"all five lessons persisted across restart")
 		"layout":
+			game.set_location(false,false)
 			for w in [Vector2i(1180,760),Vector2i(390,844),Vector2i(360,640),Vector2i(844,390)]:
 				game.size=w
 				for i in 6: await process_frame
 				check(game.right.size.x>=240 and game.right.size.y>=75,"control area at "+str(w))
 				for p in game.board.hitboxes.values():
-					check(p.get_rect().size.x>=44 and p.get_rect().size.y>=44,"touch target")
+					check(p.get_rect().size.x>=44 and p.get_rect().size.y>=44,"touch target " + p.text + " " + str(p.get_rect().size))
 				if w==Vector2i(1180,760) or w==Vector2i(390,844):
 					for b in game.find_children("*","Button",true,false):
-						if b.text in ["V DC","GND","TP1","Ghi số đo","Dữ liệu"]:
+						if b.text in ["V DC","GND","TP1","Ghi số đo"]:
 							print("HIT ",w.x," ",b.text," ",b.get_global_rect().get_center())
 	print("QA ",phase,": ",failures," failures")
 	quit(1 if failures else 0)

@@ -43,6 +43,10 @@ func valid(v: Variant) -> bool:
 	for key in fresh(0,0):
 		if key != "history" and not v.has(key): return false
 	if not valid_history(v.get("history", [])): return false
+	if v.get("location","bench") not in ["room","bench"]: return false
+	if typeof(v.get("methods",[])) != TYPE_ARRAY: return false
+	for method in v.get("methods",[]):
+		if method not in ["dc","ohm","continuity","diode","current"]: return false
 	return v.version == 1 and (v.case_id == 0 or v.case_id == 1) and typeof(v.finished) in [TYPE_INT,TYPE_FLOAT] and v.finished >= 0 and v.finished == floor(v.finished) and v.stage in STAGES and v.mode in ["OFF","V DC","V AC"] and v.probe in ["COM","V"] and v.black in POINTS and v.red in POINTS and typeof(v.reading) == TYPE_STRING and v.reading.length() < 32 and typeof(v.note) == TYPE_STRING and v.note.length() <= 1200 and typeof(v.hint) == TYPE_BOOL
 
 func save_now() -> void:

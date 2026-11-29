@@ -16,6 +16,13 @@ with tempfile.TemporaryDirectory() as temp:
         if result.returncode or "SCRIPT ERROR" in result.stderr or "ERROR:" in result.stderr:
             raise SystemExit(f"Failed phase: {phase}")
     run("start")
+    # Fixtures without the new keys reproduce the v0.1.1 on-disk format.
+    for path in Path(temp).rglob("bench_*.json"):
+        record = json.loads(path.read_text())
+        record["state"].pop("location", None)
+        record["state"].pop("methods", None)
+        path.write_text(json.dumps(record))
+    run("legacy")
     run("resume")
     slots = list(Path(temp).rglob("bench_*.json"))
     assert len(slots) == 2
@@ -27,3 +34,7 @@ with tempfile.TemporaryDirectory() as temp:
     run("damaged")
     assert all(slot.read_text() == "{incomplete" for slot in slots)
     run("layout")
+    for slot in slots:
+        slot.unlink()  # Both are deliberately corrupt test fixtures in temp.
+    run("guide")
+    run("guide_resume")

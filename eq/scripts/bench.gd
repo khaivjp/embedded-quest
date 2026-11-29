@@ -10,13 +10,18 @@ const MUTED := Color("#a9bbb9")
 const AMBER := Color("#ffd080")
 const TITLES := {"measure":"Đo nguồn cấp", "diagnose":"Tìm nguyên nhân", "repair":"Sửa lỗi", "verify":"Chạy kiểm tra", "report":"Báo cáo kỹ thuật", "complete":"Hoàn thành ca lab"}
 var cases: Array
-var main_layout := BoxContainer.new()
-var left := VBoxContainer.new()
+var stack := VBoxContainer.new()
+var stage_space := Control.new()
+var workshop := preload("res://scripts/workshop.gd").new()
 var right := ScrollContainer.new()
 var panel := VBoxContainer.new()
+var caption := Label.new()
+var room_bar := HBoxContainer.new()
+var room_action:Button
+var room_mode := true
+var top_menu := MenuButton.new()
+var guide_window:AcceptDialog
 var board := Board.new()
-var meter := Label.new()
-var probe_label := Label.new()
 var saved := Label.new()
 var feedback := ""
 var compact := false
@@ -76,68 +81,119 @@ func _ready() -> void:
 	bg.color = BG
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var frame := MarginContainer.new()
-	add_child(frame)
-	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left","right","top","bottom"]: frame.add_theme_constant_override("margin_"+side,12)
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation",8)
-	frame.add_child(stack)
-	var header := HBoxContainer.new()
+	add_child(stack)
+	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stack.add_theme_constant_override("separation",0)
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel",style(Color("#20292b"),Color("#504337"),12))
 	stack.add_child(header)
-	var brand := label(header,"EMBEDDED QUEST",21,MINT,false)
-	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button(header,"Hồ sơ",open_history)
-	button(header,"Dữ liệu",open_transfer)
-	stack.add_child(main_layout)
-	main_layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_layout.add_theme_constant_override("separation",12)
-	main_layout.add_child(left)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 1.6
-	left.add_theme_constant_override("separation",7)
-	label(left,"TECHCORE   /   EMBEDDED LAB",14,MUTED,false)
-	left.add_child(board)
-	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var h := HBoxContainer.new()
+	header.add_child(h)
+	h.add_child(caption)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.add_theme_color_override("font_color",AMBER)
+	caption.add_theme_font_size_override("font_size",17)
+	button(h,"Sổ tay đo",open_guide)
+	top_menu.text = "Menu"
+	h.add_child(top_menu)
+	for action in ["Về xưởng","Nhật ký","Hồ sơ","Dữ liệu"]:
+		top_menu.get_popup().add_item(action)
+	top_menu.get_popup().id_pressed.connect(menu_action)
+	stack.add_child(stage_space)
+	stage_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stage_space.add_child(board)
+	stage_space.add_child(workshop)
+	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	workshop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	board.point_selected.connect(set_point)
-	var meter_card := PanelContainer.new()
-	meter_card.add_theme_stylebox_override("panel",style(Color("#20332e"),Color("#416455"),14))
-	left.add_child(meter_card)
-	var readings := HBoxContainer.new()
-	meter_card.add_child(readings)
-	readings.add_child(meter)
-	meter.add_theme_font_size_override("font_size",27)
-	meter.add_theme_color_override("font_color",MINT)
-	meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	readings.add_child(probe_label)
-	probe_label.add_theme_font_size_override("font_size",14)
-	main_layout.add_child(right)
+	board.dial_turned.connect(turn_dial)
+	workshop.at_bench.connect(enter_bench)
+	stack.add_child(room_bar)
+	room_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	room_action = button(room_bar,"E   •   Đến bàn đo",workshop.approach,true)
+	stack.add_child(right)
 	right.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel",style(PANEL,LINE,14))
+	card.add_theme_stylebox_override("panel",style(PANEL,LINE,12))
 	right.add_child(card)
 	card.add_child(panel)
-	panel.add_theme_constant_override("separation",8)
+	panel.add_theme_constant_override("separation",5)
 	stack.add_child(saved)
+	saved.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	saved.add_theme_color_override("font_color",MUTED)
 	saved.add_theme_font_size_override("font_size",14)
 	ready_ui = true
 	resized.connect(layout)
+	room_mode = Profile.state.get("location","bench" if Profile.revision>0 else "room")=="room"
+	set_location(room_mode,false)
+
+func menu_action(id:int) -> void:
+	match id:
+		0: set_location(true)
+		1: open_notes()
+		2: open_history()
+		3: open_transfer()
+
+func set_location(room:bool,save:=true) -> void:
+	room_mode = room
+	workshop.visible = room
+	workshop.set_process(room)
+	board.visible = not room
+	board.set_process(not room)
+	room_bar.visible = room
+	right.visible = not room
+	top_menu.get_popup().set_item_disabled(0,room)
+	if save:
+		Profile.state.location = "room" if room else "bench"
+		persist()
 	layout()
 	draw_panel()
 
+func turn_dial() -> void:
+	if Profile.state.stage != "measure": return
+	var modes := ["OFF","V DC","V AC"]
+	change("mode",modes[(modes.find(Profile.state.mode)+1)%modes.size()])
+
+func enter_bench() -> void:
+	set_location(false)
+	board.modulate.a = 0.3
+	create_tween().tween_property(board,"modulate:a",1.0,0.32)
+
+func _unhandled_key_input(event:InputEvent) -> void:
+	if room_mode and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_E:
+		workshop.approach()
+		get_viewport().set_input_as_handled()
+
 func layout() -> void:
 	if not ready_ui: return
-	compact = size.x < 760
-	main_layout.vertical = compact
-	left.size_flags_stretch_ratio = 0.74 if compact else 1.6
-	board.custom_minimum_size = Vector2(0,100 if compact else 140)
-	if not compact and size.y < 500: board.custom_minimum_size.y = 70
+	compact = size.x < 720
+	right.custom_minimum_size.y = clampf(size.y*(0.30 if compact else 0.24),100,255)
+	stage_space.custom_minimum_size.y = 80
+	caption.text = ("TECHCORE   /   Xưởng đêm" if room_mode else "CA %02d   /   LED không sáng" % maxi(1,int(Profile.state.finished)+(0 if Profile.state.stage=="complete" else 1)))
+	if compact: caption.add_theme_font_size_override("font_size",14)
+	else: caption.add_theme_font_size_override("font_size",17)
+
+func open_guide() -> void:
+	guide_window = preload("res://scripts/field_guide.gd").new()
+	add_child(guide_window)
+	guide_window.popup_centered(Vector2i(mini(690,int(size.x)-16),mini(680,int(size.y)-35)))
+
+func open_notes() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "Nhật ký thực hành"
+	dialog.get_ok_button().text = "Đóng"
+	add_child(dialog)
+	note_field = TextEdit.new()
+	note_field.placeholder_text = "I measured … V at …"
+	note_field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	note_field.text = Profile.state.note
+	dialog.add_child(note_field)
+	note_field.text_changed.connect(save_note)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(mini(520,int(size.x)-16),mini(280,int(size.y)-40)))
 
 func persist() -> void:
 	Profile.save_now()
@@ -199,29 +255,31 @@ func draw_panel() -> void:
 	for child in panel.get_children():
 		panel.remove_child(child)
 		child.queue_free()
-	note_field = null
 	var s := Profile.state
 	var c:Dictionary = cases[int(s.case_id)]
-	var n:int = Profile.STAGES.find(s.stage)
-	label(panel,"CA %02d   /   GPIO     •     %d/5" % [int(s.finished)+(0 if s.stage=="complete" else 1),mini(n+1,5)],14,MINT,false)
-	label(panel,"LED không sáng",27)
-	label(panel,TITLES[s.stage],20,AMBER)
-	meter.text = display_reading()
-	probe_label.text = "COM   %s\nV        %s" % [s.black if s.black else "—",s.red if s.red else "—"]
+	board.update_meter(display_reading(),s.mode)
 	board.set_probes(s.black,s.red)
 	board.blinking = s.stage in ["report","complete"]
 	saved.text = Profile.status
+	layout()
+	if room_mode:
+		saved.text = ("Chạm bàn để đo nguồn của LED" if compact else "CA 01   •   Check the board supply.     WASD để di chuyển, E để đến bàn.")+"   •   "+Profile.status
+		return
 	match s.stage:
 		"measure":
-			label(panel,"“Measure the DC voltage at TP1 relative to GND.”",17)
-			var modes := row(panel)
+			label(panel,"Measure the supply voltage at TP1 relative to GND.",18,AMBER)
+			var controls := row(panel)
 			for m in ["OFF","V DC","V AC"]:
-				button(modes,m,change.bind("mode",m),s.mode==m)
-			label(panel,"Chọn que, rồi chạm điểm đo trên board.",15,MUTED)
-			var probes := row(panel)
-			button(probes,"Que đen · COM",change.bind("probe","COM"),s.probe=="COM")
-			button(probes,"Que đỏ · V",change.bind("probe","V"),s.probe=="V")
-			button(panel,"Ghi số đo",record_measure,true)
+				button(controls,m,change.bind("mode",m),s.mode==m)
+			button(controls,"Đen · COM",change.bind("probe","COM"),s.probe=="COM")
+			button(controls,"Đỏ · V",change.bind("probe","V"),s.probe=="V")
+			button(controls,"Ghi số đo",record_measure,true)
+			var hint := "1. Que đen ở COM, đỏ ở V/Ω. Chọn V DC để đo đường nguồn 3,3 V."
+			if s.mode=="V DC":
+				if s.black!="GND": hint = "2. Chọn que đen, chạm GND trên board để đặt điểm tham chiếu."
+				elif s.red!="TP1": hint = "3. Chọn que đỏ, chạm TP1. Hai que đo song song với nguồn."
+				else: hint = "4. Đọc đồng hồ: %s. Nhấn Ghi số đo để chẩn đoán." % display_reading()
+			label(panel,hint,16,MUTED)
 		"diagnose":
 			label(panel,"“What explains the fault?”",17)
 			label(panel,"TP1 = "+s.reading+"    •    Nguồn danh định 3,3 V",15,MUTED)
@@ -247,18 +305,11 @@ func draw_panel() -> void:
 			label(panel,"Số ca đã hoàn thành   %d" % int(s.finished),15,MUTED)
 			button(panel,"Bắt đầu ca tiếp theo",next_case,true)
 	if feedback: label(panel,feedback,15,AMBER)
-	if s.stage != "complete":
-		button(panel,"Ẩn gợi ý" if s.hint else "Gợi ý tiếng Việt",change.bind("hint",not s.hint))
-		if s.hint:
-			label(panel,"DC voltage = điện áp một chiều. Relative to GND = so với điểm mát GND." if s.stage=="measure" else c.hint,15,MUTED)
-	label(panel,"Nhật ký thực hành",15,MUTED)
-	note_field = TextEdit.new()
-	note_field.placeholder_text = "I measured … V at …"
-	note_field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	note_field.custom_minimum_size.y = 74
-	note_field.text = s.note
-	panel.add_child(note_field)
-	note_field.text_changed.connect(save_note)
+	if s.stage not in ["measure","complete"]:
+		var hints := row(panel)
+		button(hints,"Ẩn gợi ý" if s.hint else "Gợi ý tiếng Việt",change.bind("hint",not s.hint))
+		if s.hint: label(panel,c.hint,15,MUTED)
+	saved.text = "Kéo để xoay board   •   "+Profile.status
 
 func save_note() -> void:
 	if note_field.text.length()>1200:
@@ -274,6 +325,8 @@ func next_case() -> void:
 	history.append({"case_id":previous.case_id, "note":previous.note, "reading":previous.reading})
 	Profile.state = Profile.fresh(1-int(previous.case_id),int(previous.finished))
 	Profile.state.history = history
+	Profile.state.methods = previous.get("methods",[]).duplicate()
+	Profile.state.location = "bench"
 	feedback = ""
 	right.scroll_vertical = 0
 	persist()
@@ -322,7 +375,7 @@ func confirm_import() -> void:
 		persist()
 		feedback = "Đã nhập tiến trình."
 		transfer.queue_free()
-		draw_panel())
+		set_location(candidate.get("location","bench")=="room",false))
 	confirm.canceled.connect(confirm.queue_free)
 	confirm.popup_centered()
 

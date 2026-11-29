@@ -6,7 +6,21 @@ Phòng thực hành 3D bằng Godot 4.7.2. Đọc yêu cầu tiếng Anh, chọn
 
 ## Chơi và lưu
 
-Dùng chuột hoặc chạm trực tiếp vào nhãn điểm đo. Ở màn hình dọc, cuộn bảng nhiệm vụ để đọc nhật ký. Sau mỗi thao tác và khi nhập ghi chú, game lưu trạng thái vào hai tệp JSON luân phiên. Khi mở lại, game chọn bản hợp lệ mới nhất. Trên Windows, save nằm trong `%APPDATA%/EmbeddedQuest`. Bản web ghi checkpoint ngay vào localStorage và dùng IndexedDB của trình duyệt trên cùng địa chỉ. Nếu tab khác vừa lưu, game yêu cầu tải lại để tránh ghi đè. Xóa dữ liệu trang sẽ xóa tiến trình.
+Dùng WASD để đi trong xưởng, nhấn E hoặc chạm để đi đến bàn. Trên bàn, chạm núm xoay hoặc nút V DC để chọn thang, chọn que rồi chạm điểm đo. Kéo để xoay góc nhìn. Chọn **Menu → Nhật ký** để ghi chú. Save cũ từ v0.1.1 tiếp tục ở bàn đo, có thể chọn **Menu → Về xưởng**.
+
+**Sổ tay đo** mở năm bài thực hành với sơ đồ mắc, hướng dẫn tiếng Việt, từ vựng tiếng Anh và bộ mẫu thay đổi theo cách mắc. Ghi kết quả để lưu bài đã đạt.
+
+| Phép đo | Bộ mẫu và điều kiện hoàn thành |
+|---|---|
+| Điện áp DC | Bật nguồn mẫu, chọn V DC, đo TP1 so với GND và đối chiếu khi đảo que. |
+| Điện trở | Tắt nguồn và đo riêng R1. So sánh khi còn một nhánh song song. |
+| Thông mạch | Tắt nguồn, chọn còi, kiểm tra hai đầu jumper. So sánh với dây đứt. |
+| Diode | Tắt nguồn, chọn diode, ghi cả chiều thuận và chiều ngược của diode silicon. |
+| Dòng DC | Ngắt nguồn, chọn cổng mA và mắc nối tiếp với tải rồi cấp nguồn. Bộ mẫu chặn cách mắc ngang nguồn. |
+
+Nguồn tham khảo cho sổ tay: [Fluke – đo DC](https://www.fluke.com/en-us/learn/blog/digital-multimeters/how-to-measure-dc-voltage-with-a-digital-multimeter), [đo điện trở](https://www.fluke.com/en-us/learn/blog/digital-multimeters/how-to-measure-resistance), [thông mạch](https://www.fluke.com/en-us/learn/blog/electrical/what-is-continuity), [diode](https://www.fluke.com/en/learn/blog/digital-multimeters/how-to-test-diodes) và [hướng dẫn mắc ampe kế](https://assets.fluke.com/manuals/18b_____umeng0100.pdf).
+
+ Sau mỗi thao tác và khi nhập ghi chú, game lưu trạng thái vào hai tệp JSON luân phiên. Khi mở lại, game chọn bản hợp lệ mới nhất. Trên Windows, save nằm trong `%APPDATA%/EmbeddedQuest`. Bản web ghi checkpoint ngay vào localStorage và dùng IndexedDB của trình duyệt trên cùng địa chỉ. Nếu tab khác vừa lưu, game yêu cầu tải lại để tránh ghi đè. Xóa dữ liệu trang sẽ xóa tiến trình.
 
 Nút **Hồ sơ** hiển thị kết quả và ghi chú các ca đã hoàn tất. Để chuyển máy, mở **Dữ liệu**, chọn toàn bộ mã và sao chép. Trên máy mới, dán mã tại cùng cửa sổ, bấm **Nhập tiến trình** rồi xác nhận. Nếu trình duyệt chỉ cho lưu tạm, game hiển thị thông báo ở cuối màn hình.
 

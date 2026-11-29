@@ -1,58 +1,24 @@
-extends SubViewportContainer
+extends "res://scripts/diorama.gd"
 
 signal point_selected(point: String)
-var view := SubViewport.new()
-var world := Node3D.new()
-var camera := Camera3D.new()
+signal dial_turned
 var pads := {"GND":Vector3(-2.33,0.20,1.25), "TP1":Vector3(0.02,0.20,1.35), "PA5":Vector3(2.28,0.20,0.98)}
 var hitboxes := {}
 var led: MeshInstance3D
 var blinking := false
 var elapsed := 0.0
 var lit := false
-var mats := {}
 var probe_models := {}
+var last_points := ["?","?"]
+var leads := Node3D.new()
 var framed_size := Vector2.ZERO
-
-func mat(col: String) -> StandardMaterial3D:
-	if mats.has(col): return mats[col]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(col)
-	m.roughness = 0.75
-	mats[col] = m
-	return m
-
-func solid(mesh: PrimitiveMesh, p: Vector3, color: String) -> MeshInstance3D:
-	var obj := MeshInstance3D.new()
-	obj.mesh = mesh
-	obj.position = p
-	obj.material_override = mat(color)
-	world.add_child(obj)
-	return obj
-
-func box(p:Vector3, dims:Vector3, color:String) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = dims
-	return solid(mesh,p,color)
-
-func disk(p:Vector3, radius:float, h:float, color:String) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = h
-	mesh.radial_segments = 24
-	return solid(mesh,p,color)
-
-func legend(value:String, p:Vector3, scale_px:float) -> void:
-	var l := Label3D.new()
-	l.text = value
-	l.position = p
-	l.rotation.x = -PI/2
-	l.pixel_size = scale_px
-	l.font_size = 40
-	l.outline_size = 0
-	l.modulate = Color("#f0ecce")
-	world.add_child(l)
+var lcd := Label3D.new()
+var needle:MeshInstance3D
+var view_angle := 0.12
+var drag_start := Vector2.ZERO
+var previous_pointer := Vector2.ZERO
+var dragging := false
+var zoom := 1.0
 
 func trace(a:Vector2, b:Vector2) -> void:
 	var d := b-a
@@ -63,6 +29,7 @@ func _ready() -> void:
 	stretch = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(view)
+	view.own_world_3d = true
 	view.add_child(world)
 	world.add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -73,18 +40,27 @@ func _ready() -> void:
 	env.background_color = Color("#102028")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color.WHITE
-	env.ambient_light_energy = 0.84
+	env.ambient_light_energy = 0.56
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-54,-24,0)
-	light.light_energy = 0.92
+	light.light_energy = 0.60
+	light.light_color = Color("#ffe2b0")
+	light.shadow_enabled = true
 	world.add_child(light)
-	box(Vector3(0,-0.28,0),Vector3(40,0.1,40),"152731")
-	for k in range(-17,18):
-		box(Vector3(k*0.6,-0.22,0),Vector3(0.009,0.009,22),"29404b")
-		box(Vector3(0,-0.22,k*0.6),Vector3(22,0.009,0.009),"29404b")
+	# A cutting mat on a timber worktop.
+	box(Vector3(0,-0.54,0),Vector3(44,0.48,28),"94623c")
+	for k in range(-12,13):
+		box(Vector3(0,-0.293,k*1.15),Vector3(45,0.009,0.018),"634125")
+	box(Vector3(0,-0.22,0),Vector3(9.6,0.15,6.3),"295b50")
+	for k in range(-11,12):
+		box(Vector3(k*0.40,-0.139,0),Vector3(0.012,0.009,5.9),"578273")
+	for k in range(-7,8):
+		box(Vector3(0,-0.139,k*0.40),Vector3(9.3,0.009,0.012),"578273")
+	make_meter()
+	world.add_child(leads)
 	box(Vector3(0,0,0),Vector3(6.5,0.24,4.1),"1c7556")
 	for x in [-3.0,3.0]:
 		for z in [-1.8,1.8]:
@@ -150,11 +126,15 @@ func _ready() -> void:
 
 func reframe() -> void:
 	if size.x < 1 or size.y < 1: return
-	camera.size = maxf(5.75,8.45*size.y/size.x)
+	var target := Vector3(1.65,0.0,0)
+	camera.position = target + Vector3(sin(view_angle)*6.5,10.4,cos(view_angle)*6.5)
+	camera.look_at(target)
+	camera.size = maxf(5.7,11.55*size.y/size.x)*zoom
 	for point in pads:
 		var btn:Button = hitboxes[point]
 		var pos := camera.unproject_position(pads[point])
-		btn.size = Vector2(60,44)
+		btn.custom_minimum_size = Vector2(60,44)
+		btn.size = btn.custom_minimum_size
 		btn.position = pos + Vector2(-30,4)
 
 func _process(delta:float) -> void:
@@ -168,16 +148,80 @@ func _process(delta:float) -> void:
 		led.material_override = mat("ffbe4d" if on else "553e2b")
 
 func set_probes(black:String,red:String) -> void:
+	if last_points == [black,red]: return
+	last_points = [black,red]
+	for segment in leads.get_children():
+		leads.remove_child(segment)
+		segment.queue_free()
 	for key in probe_models:
 		var point := black if key=="black" else red
 		var model:Node3D = probe_models[key]
 		model.visible = pads.has(point)
-		if model.visible: model.position = pads[point]+Vector3(0,0.06,0)
+		if model.visible:
+			model.position = pads[point]+Vector3(0,0.06,0)
+			var i := 0 if key=="black" else 1
+			var cable_start := model.to_global(Vector3(0,0.94,0))
+			var x := 4.82+i*0.96-1.4
+			var end := Vector3(x,-0.1,3.15+i*0.25)
+			var control_a := cable_start+Vector3(-1.1 if i==0 else 0.65,0.55,0.7)
+			var control_b := end+Vector3(-1.2,0.05,0.8)
+			var previous := cable_start
+			for step in range(1,10):
+				var pos := cable_start.bezier_interpolate(control_a,control_b,end,step/9.0)
+				var segment := rod(previous,pos,0.043,"303035" if i==0 else "b6453a")
+				segment.reparent(leads,true)
+				previous = pos
+
+func make_meter() -> void:
+	box(Vector3(5.28,0.05,0),Vector3(2.65,0.55,4.5),"d48122")
+	box(Vector3(5.28,0.35,0),Vector3(2.32,0.12,4.23),"303537")
+	box(Vector3(5.28,0.43,-1.22),Vector3(1.98,0.08,0.94),"c3d3a7")
+	world.add_child(lcd)
+	lcd.position = Vector3(5.28,0.48,-1.22)
+	lcd.rotation.x = -PI/2
+	lcd.modulate = Color("#182825")
+	lcd.font_size = 64
+	lcd.pixel_size = 0.008
+	lcd.outline_size = 0
+	disk(Vector3(5.28,0.48,0.32),0.60,0.2,"151c20")
+	needle = box(Vector3(5.28,0.64,0.32),Vector3(0.12,0.10,0.92),"edab45")
+	legend("V DC",Vector3(5.28,0.43,-0.44),0.005)
+	for i in 2:
+		var x := 4.82+i*0.96
+		var col := "27292c" if i==0 else "b83e39"
+		disk(Vector3(x,0.49,1.44),0.18,0.19,col)
+		legend("COM" if i==0 else "V Ω",Vector3(x,0.42,1.83),0.004)
+		rod(Vector3(x,0.58,1.44),Vector3(x+0.18,0.0,2.55+i*0.26),0.055,col)
+		rod(Vector3(x+0.18,0.0,2.55+i*0.26),Vector3(x-1.4,-0.1,3.15+i*0.25),0.05,col)
+
+func update_meter(readout:String,mode:String) -> void:
+	lcd.text = readout
+	needle.rotation.y = {"OFF":-0.75,"V DC":0.0,"V AC":0.75}.get(mode,0.0)
+
+func rotate_board(by:float) -> void:
+	view_angle = clampf(view_angle+by,-0.42,0.58)
+	reframe()
 
 func pick_pad(event:InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		for point in pads:
-			if camera.unproject_position(pads[point]).distance_to(event.position) <= 18:
-				point_selected.emit(point)
-				accept_event()
+	if event is InputEventMouseButton:
+		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			zoom = clampf(zoom + (-0.075 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 0.075),0.85,1.2)
+			reframe()
+		if event.button_index != MOUSE_BUTTON_LEFT: return
+		dragging = event.pressed
+		if event.pressed:
+			drag_start = event.position
+			previous_pointer = event.position
+		elif drag_start.distance_to(event.position)<8:
+			var dial := camera.unproject_position(Vector3(5.28,0.64,0.32))
+			var rim := camera.unproject_position(Vector3(5.88,0.64,0.32))
+			if dial.distance_to(event.position)<=maxf(20,dial.distance_to(rim)):
+				dial_turned.emit()
 				return
+			for point in pads:
+				if camera.unproject_position(pads[point]).distance_to(event.position)<=20:
+					point_selected.emit(point)
+					return
+	if event is InputEventMouseMotion and dragging:
+		rotate_board((event.position.x-previous_pointer.x)*0.004)
+		previous_pointer = event.position
