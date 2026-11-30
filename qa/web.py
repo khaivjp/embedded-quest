@@ -68,10 +68,19 @@ with sync_playwright() as pw:
             if mobile: page.touchscreen.tap(width//2,height//2)
             else: page.keyboard.press("e")
             await_state(page,"location","bench")
-            for x,y in points:
-                if mobile: page.touchscreen.tap(x,y)
-                else: page.mouse.click(x,y)
-                page.wait_for_timeout(180)
+            # Godot rebuilds the panel after each input. Wait for its checkpoint
+            # and the next rendered frame before sending the following action.
+            checkpoints = [("mode","V DC"), ("black","GND"), ("red","TP1"), ("stage","diagnose")]
+            for (x,y),(field,value) in zip(points,checkpoints):
+                for attempt in range(3):
+                    if mobile: page.touchscreen.tap(x,y)
+                    else: page.mouse.click(x,y)
+                    try:
+                        await_state(page,field,value,timeout=6)
+                        break
+                    except AssertionError:
+                        if attempt == 2: raise
+                page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
             await_state(page,"stage","diagnose")
             page.evaluate("navigator.serviceWorker.ready.then(() => true)")
             browser.close()
