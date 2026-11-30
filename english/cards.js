@@ -1,0 +1,22 @@
+// Each card pairs a drawing key with an English clue, a Vietnamese meaning and a usage exercise.
+const topics = ["Linh kiện", "Hệ thống nhúng", "Kỹ thuật máy tính"];
+const cards = [
+  ["resistor",0,"resistor","điện trở","I limit the current that flows through a circuit.","A resistor ___ the current through the LED.",["limits","stores","transmits"],"Điện trở hạn chế dòng điện qua LED."],
+  ["capacitor",0,"capacitor","tụ điện","My two plates store electric charge.","A capacitor stores ___.",["electric charge","program instructions","clock cycles"],"Tụ điện tích trữ điện tích."],
+  ["diode",0,"diode","điốt","Current passes through me much more easily in one direction.","The stripe on this diode marks its ___.",["cathode","gate","clock input"],"Vạch trên điốt này đánh dấu cực catốt."],
+  ["led",0,"LED","điốt phát quang","I emit light when current flows through me in the forward direction.","This LED lights up when it is ___.",["forward-biased","reverse-biased","disconnected"],"LED này sáng khi được phân cực thuận."],
+  ["switch",0,"push button","nút nhấn","Press me to close these normally open contacts.","Press the push button to ___ the circuit.",["close","erase","decode"],"Nhấn nút để khép kín mạch."],
+  ["ground",0,"ground","điểm tham chiếu 0 V","Voltages on this board are measured relative to me.","Measure the pin voltage relative to ___.",["ground","baud rate","clock speed"],"Đo điện áp chân so với điểm GND."],
+  ["mcu",1,"microcontroller","vi điều khiển","A CPU, memory and peripherals share my chip.","The microcontroller runs the device’s ___.",["firmware","supply voltage","resistance"],"Vi điều khiển chạy firmware của thiết bị."],
+  ["gpio",1,"GPIO pin","chân vào/ra đa dụng","Software can configure me as a digital input or output.","Set the GPIO pin as an ___ to read a button.",["input","output","oscillator"],"Đặt chân GPIO ở chế độ đầu vào để đọc nút nhấn."],
+  ["uart",1,"UART","bộ thu phát nối tiếp bất đồng bộ","I send and receive serial data on TX and RX lines without a shared clock line.","Connect the transmitter’s TX pin to the receiver’s ___ pin.",["RX","TX","VCC"],"Nối TX của bên phát với RX của bên thu."],
+  ["adc",1,"ADC","bộ chuyển đổi tương tự sang số","I turn an analog voltage into a digital number.","The ADC samples the sensor’s ___ voltage.",["analog","compiled","binary-coded"],"ADC lấy mẫu điện áp tương tự của cảm biến."],
+  ["pwm",1,"PWM","điều chế độ rộng xung","I can dim an LED by changing the fraction of time a signal stays high.","A PWM output stays high for half of each period at a ___ duty cycle.",["50%","25%","100%"],"Ở chu kỳ công tác 50%, tín hiệu ở mức cao trong nửa mỗi chu kỳ."],
+  ["watchdog",1,"watchdog timer","bộ định thời giám sát","If firmware stops servicing me, I can reset the system.","Service the watchdog timer before it ___.",["expires","compiles","samples the sensor"],"Làm mới watchdog trước khi bộ đếm hết hạn."],
+  ["cpu",2,"CPU","bộ xử lý trung tâm","I fetch, decode and execute instructions.","The CPU fetches an instruction before it ___ it.",["decodes","solders","amplifies"],"CPU lấy lệnh trước khi giải mã lệnh đó."],
+  ["ram",2,"RAM","bộ nhớ truy cập ngẫu nhiên","I hold working data while this computer is running.","Ordinary DRAM loses its contents when power is ___.",["removed","supplied","regulated"],"DRAM thông thường mất dữ liệu khi ngắt nguồn."],
+  ["flash",2,"flash memory","bộ nhớ flash","I keep program data even after the power is turned off.","Flash memory is ___ storage.",["non-volatile","read-only by definition","mechanical"],"Flash là bộ nhớ không mất dữ liệu khi tắt nguồn."],
+  ["bus",2,"data bus","bus dữ liệu","I carry data between components over a shared set of signal lines.","A parallel 8-bit data bus carries ___ bits at a time.",["eight","one","sixteen"],"Bus dữ liệu song song 8 bit truyền tám bit cùng lúc."],
+  ["register",2,"register","thanh ghi","I am a small storage location inside a processor, close to its execution units.","The CPU can hold an operand in a ___.",["register","jumper wire","heat sink"],"CPU có thể giữ một toán hạng trong thanh ghi."],
+  ["sink",2,"heat sink","bộ tản nhiệt","My metal fins help a hot chip release heat into the surrounding air.","The fins increase the heat sink’s ___.",["surface area","clock rate","supply voltage"],"Các cánh tăng diện tích bề mặt của bộ tản nhiệt."]
+].map(([id,topic,term,vi,clue,sentence,answers,translation])=>({id,topic,term,vi,clue,sentence,answers,translation}));

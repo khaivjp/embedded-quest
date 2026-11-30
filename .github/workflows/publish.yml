@@ -37,11 +37,13 @@ jobs:
           godot --headless --path eq --export-release Web
           godot --headless --path eq --export-release "Windows Desktop"
           python3 scripts/prepare_web.py
+          cp -R english dist/web/english
       - name: Browser save and touch tests
         env:
           CHROME_BIN: /usr/bin/google-chrome
         run: |
           python3 -m pip install playwright
+          python3 qa/english.py
           python3 qa/web.py
       - uses: actions/upload-pages-artifact@v3
         with:

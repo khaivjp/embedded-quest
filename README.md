@@ -4,6 +4,10 @@
 
 Phòng thực hành 3D bằng Godot 4.7.2. Đọc yêu cầu tiếng Anh, chọn thang đo và chạm hai điểm trên board, chẩn đoán lỗi GPIO hoặc lỗi nguồn, sửa cấu hình, chạy thử LED rồi chọn báo cáo kỹ thuật. Nhật ký cho phép ghi lại lời giải của bạn. Các hàm C minh họa hành vi của board mô phỏng.
 
+## Chip Quest · Game tiếng Anh
+
+[Chơi Chip Quest](https://khaivjp.github.io/embedded-quest/english/). 18 thuật ngữ có hình minh họa, chia thành ba bộ. Mỗi thẻ có một câu nhận diện và một câu điền từ. Các thẻ dùng gợi ý hoặc trả lời sai được đưa vào bộ ôn. Mã nguồn web nằm trong thư mục `english/`; có thể mở trực tiếp `english/index.html`.
+
 ## Chơi và lưu
 
 Dùng WASD để đi trong xưởng, nhấn E hoặc chạm để đi đến bàn. Trên bàn, chạm núm xoay hoặc nút V DC để chọn thang, chọn que rồi chạm điểm đo. Kéo để xoay góc nhìn. Chọn **Menu → Nhật ký** để ghi chú. Save cũ từ v0.1.1 tiếp tục ở bàn đo, có thể chọn **Menu → Về xưởng**.
